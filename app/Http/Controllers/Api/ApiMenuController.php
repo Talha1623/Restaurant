@@ -311,21 +311,11 @@ class ApiMenuController extends Controller
                 $data['is_available'] = true; // Default to true (available)
             }
             
-            // Handle tags - convert comma-separated string to array
-            if ($request->filled('tags')) {
-                $tags = array_map('trim', explode(',', $request->tags));
-                $data['tags'] = array_filter($tags);
-            } else {
-                $data['tags'] = null;
-            }
+            // Handle tags - support multiple formats (JSON, array, comma-separated)
+            $data['tags'] = $this->parseArrayField($request->tags);
             
-            // Handle dietary flags - convert comma-separated string to array
-            if ($request->filled('dietary_flags')) {
-                $dietaryFlags = array_map('trim', explode(',', $request->dietary_flags));
-                $data['dietary_flags'] = array_filter($dietaryFlags);
-            } else {
-                $data['dietary_flags'] = null;
-            }
+            // Handle dietary flags - support multiple formats (JSON, array, comma-separated)
+            $data['dietary_flags'] = $this->parseArrayField($request->dietary_flags);
             
             // Handle cold drinks addons - support multiple formats
             if ($request->has('cold_drinks_addons')) {
@@ -361,6 +351,37 @@ class ApiMenuController extends Controller
             } else {
                 $data['cold_drinks_addons'] = [];
             }
+
+            // Alias support: if addonlist provided, parse it and mirror to cold_drinks_addons when empty
+            if (empty($data['cold_drinks_addons']) && $request->has('addonlist')) {
+                $addonlist = $request->input('addonlist');
+                $parsedAddonIds = [];
+                if (is_array($addonlist)) {
+                    if (!empty($addonlist) && is_array($addonlist[0]) && isset($addonlist[0]['id'])) {
+                        $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $addonlist);
+                    } else {
+                        $parsedAddonIds = array_map('intval', $addonlist);
+                    }
+                } elseif (is_string($addonlist)) {
+                    if (strpos($addonlist, '[') === 0 && strrpos($addonlist, ']') === strlen($addonlist) - 1) {
+                        $jsonArray = json_decode($addonlist, true);
+                        if (is_array($jsonArray)) {
+                            if (!empty($jsonArray) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
+                                $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $jsonArray);
+                            } else {
+                                $parsedAddonIds = array_map('intval', $jsonArray);
+                            }
+                        }
+                    } else {
+                        $parsedAddonIds = array_map('intval', array_filter(explode(',', $addonlist)));
+                    }
+                } else {
+                    $parsedAddonIds = [(int)$addonlist];
+                }
+                if (!empty($parsedAddonIds)) {
+                    $data['cold_drinks_addons'] = $parsedAddonIds;
+                }
+            }
             
             // Create menu item
             $menu = Menu::create($data);
@@ -379,30 +400,38 @@ class ApiMenuController extends Controller
             
             // If no form-data array found, check for regular addon_ids or addonlist
             if (empty($addonIds)) {
-                $addonIdsString = $request->input('addon_ids') ?: $request->input('addonlist');
-                if ($addonIdsString) {
-                    if (is_array($addonIdsString)) {
-                        // Array format: [11, 12, 13]
-                        $addonIds = array_map('intval', $addonIdsString);
-                    } elseif (is_string($addonIdsString)) {
-                        // Check if it's JSON array format: "[14,13]"
-                        if (strpos($addonIdsString, '[') === 0 && strpos($addonIdsString, ']') === strlen($addonIdsString) - 1) {
-                            $jsonArray = json_decode($addonIdsString, true);
+                $addonIdsInput = $request->input('addon_ids') ?: $request->input('addonlist');
+                if ($addonIdsInput !== null) {
+                    if (is_array($addonIdsInput)) {
+                        // Either [11,12] or [{id:11},{id:12}]
+                        if (!empty($addonIdsInput) && is_array($addonIdsInput[0]) && isset($addonIdsInput[0]['id'])) {
+                            $addonIds = array_map(function($item){ return (int)$item['id']; }, $addonIdsInput);
+                        } else {
+                            $addonIds = array_map('intval', $addonIdsInput);
+                        }
+                    } elseif (is_string($addonIdsInput)) {
+                        // JSON string or comma separated
+                        if (strpos($addonIdsInput, '[') === 0 && strpos($addonIdsInput, ']') === strlen($addonIdsInput) - 1) {
+                            $jsonArray = json_decode($addonIdsInput, true);
                             if (is_array($jsonArray)) {
-                                $addonIds = array_map('intval', $jsonArray);
-                            } else {
-                                // Comma-separated format: "11,12,13"
-                                $addonIds = array_map('intval', array_filter(explode(',', $addonIdsString)));
+                                if (!empty($jsonArray) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
+                                    $addonIds = array_map(function($item){ return (int)$item['id']; }, $jsonArray);
+                                } else {
+                                    $addonIds = array_map('intval', $jsonArray);
+                                }
                             }
                         } else {
-                            // Comma-separated format: "11,12,13"
-                            $addonIds = array_map('intval', array_filter(explode(',', $addonIdsString)));
+                            $addonIds = array_map('intval', array_filter(explode(',', $addonIdsInput)));
                         }
                     } else {
-                        // Single value
-                        $addonIds = [(int)$addonIdsString];
+                        $addonIds = [(int)$addonIdsInput];
                     }
                 }
+            }
+
+            // If cold_drinks_addons was not provided but addonlist/addon_ids were, mirror them for pivot sync
+            if ((empty($data['cold_drinks_addons']) || !is_array($data['cold_drinks_addons'])) && !empty($addonIds)) {
+                $data['cold_drinks_addons'] = $addonIds;
             }
             
             
@@ -524,6 +553,54 @@ class ApiMenuController extends Controller
     }
 
     /**
+     * Parse tags or dietary flags from multiple formats
+     */
+    private function parseArrayField($value)
+    {
+        if (empty($value)) {
+            return null;
+        }
+        
+        $originalValue = $value;
+        $result = null;
+        $parseMethod = 'unknown';
+        
+        // If already an array, use it directly
+        if (is_array($value)) {
+            $result = array_values(array_filter(array_map('trim', $value)));
+            $parseMethod = 'array';
+        }
+        // If JSON string, decode it
+        elseif (is_string($value) && (strpos($value, '[') === 0 || strpos($value, '{') === 0)) {
+            $decoded = json_decode($value, true);
+            if (is_array($decoded)) {
+                $result = array_values(array_filter(array_map('trim', $decoded)));
+                $parseMethod = 'json';
+            } else {
+                // If decode fails, treat as comma-separated
+                $items = array_map('trim', explode(',', $value));
+                $result = array_values(array_filter($items));
+                $parseMethod = 'comma-separated (json failed)';
+            }
+        }
+        // Comma-separated string
+        elseif (is_string($value)) {
+            $items = array_map('trim', explode(',', $value));
+            $result = array_values(array_filter($items));
+            $parseMethod = 'comma-separated';
+        }
+        
+        \Log::info('Array field parsed', [
+            'original_type' => gettype($originalValue),
+            'original_value' => is_string($originalValue) ? substr($originalValue, 0, 200) : $originalValue,
+            'parse_method' => $parseMethod,
+            'result' => $result
+        ]);
+        
+        return $result;
+    }
+    
+    /**
      * Sync cold drinks addons to pivot table
      */
     private function syncColdDrinksAddons($menu, $coldDrinksAddons)
@@ -620,6 +697,7 @@ class ApiMenuController extends Controller
                 'allergen' => 'nullable|string|max:255',
                 'dietary_flags' => 'nullable|string',
                 'cold_drinks_addons' => 'nullable',
+                'addonlist' => 'nullable',
                 'images' => 'nullable|array|max:5',
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048'
             ]);
@@ -643,49 +721,71 @@ class ApiMenuController extends Controller
                 $data['is_available'] = false;
             }
             
-            // Handle tags
+            // Handle tags - support multiple formats (JSON, array, comma-separated)
             if ($request->filled('tags')) {
-                $tags = array_map('trim', explode(',', $request->tags));
-                $data['tags'] = array_filter($tags);
+                $data['tags'] = $this->parseArrayField($request->tags);
             }
             
-            // Handle dietary flags
+            // Handle dietary flags - support multiple formats (JSON, array, comma-separated)
             if ($request->filled('dietary_flags')) {
-                $dietaryFlags = array_map('trim', explode(',', $request->dietary_flags));
-                $data['dietary_flags'] = array_filter($dietaryFlags);
+                $data['dietary_flags'] = $this->parseArrayField($request->dietary_flags);
             }
             
-            // Handle cold drinks addons - support multiple formats
+            // Handle cold drinks addons - support multiple formats and addonlist alias
+            $parsedAddonIds = [];
+            
+            // Primary source: cold_drinks_addons
             if ($request->has('cold_drinks_addons')) {
                 $addons = $request->cold_drinks_addons;
-                
-                // Format 1: JSON string "[{\"id\":1},{\"id\":2}]"
-                if (is_string($addons) && (strpos($addons, '[') === 0 && strpos($addons, ']') === strlen($addons) - 1)) {
+                if (is_string($addons) && (strpos($addons, '[') === 0 && strrpos($addons, ']') === strlen($addons) - 1)) {
                     $jsonArray = json_decode($addons, true);
-                    if (is_array($jsonArray) && isset($jsonArray[0]) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
-                        // Object array format: [{"id":1}, {"id":2}]
-                        $data['cold_drinks_addons'] = array_map(function($item) {
-                            return $item['id'];
-                        }, $jsonArray);
+                    if (is_array($jsonArray)) {
+                        if (!empty($jsonArray) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
+                            $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $jsonArray);
+                        } else {
+                            $parsedAddonIds = array_map('intval', $jsonArray);
+                        }
+                    }
+                } elseif (is_string($addons)) {
+                    $parsedAddonIds = array_map('intval', array_filter(explode(',', $addons)));
+                } elseif (is_array($addons)) {
+                    if (!empty($addons) && is_array($addons[0]) && isset($addons[0]['id'])) {
+                        $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $addons);
                     } else {
-                        // Simple array format: [1,2,3]
-                        $data['cold_drinks_addons'] = array_map('intval', $jsonArray);
+                        $parsedAddonIds = array_map('intval', $addons);
                     }
                 }
-                // Format 2: Comma-separated string "14,20,16"
-                elseif (is_string($addons)) {
-                    $data['cold_drinks_addons'] = array_map('intval', array_filter(explode(',', $addons)));
+            }
+            
+            // Alias source: addonlist (fallback if cold_drinks_addons not provided)
+            if (empty($parsedAddonIds) && $request->has('addonlist')) {
+                $addonlist = $request->input('addonlist');
+                if (is_array($addonlist)) {
+                    if (!empty($addonlist) && is_array($addonlist[0]) && isset($addonlist[0]['id'])) {
+                        $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $addonlist);
+                    } else {
+                        $parsedAddonIds = array_map('intval', $addonlist);
+                    }
+                } elseif (is_string($addonlist)) {
+                    if (strpos($addonlist, '[') === 0 && strrpos($addonlist, ']') === strlen($addonlist) - 1) {
+                        $jsonArray = json_decode($addonlist, true);
+                        if (is_array($jsonArray)) {
+                            if (!empty($jsonArray) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
+                                $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $jsonArray);
+                            } else {
+                                $parsedAddonIds = array_map('intval', $jsonArray);
+                            }
+                        }
+                    } else {
+                        $parsedAddonIds = array_map('intval', array_filter(explode(',', $addonlist)));
+                    }
+                } else {
+                    $parsedAddonIds = [(int)$addonlist];
                 }
-                // Format 3: Object array [{"id":1}, {"id":2}]
-                elseif (is_array($addons) && isset($addons[0]) && is_array($addons[0]) && isset($addons[0]['id'])) {
-                    $data['cold_drinks_addons'] = array_map(function($item) {
-                        return $item['id'];
-                    }, $addons);
-                }
-                // Format 4: Simple array [1, 2, 3]
-                else {
-                    $data['cold_drinks_addons'] = $addons;
-                }
+            }
+            
+            if (!empty($parsedAddonIds)) {
+                $data['cold_drinks_addons'] = $parsedAddonIds;
             }
             
             // Update menu item
@@ -894,21 +994,11 @@ class ApiMenuController extends Controller
                 $data['is_available'] = true; // Default to true (available)
             }
             
-            // Handle tags - convert comma-separated string to array
-            if ($request->filled('tags')) {
-                $tags = array_map('trim', explode(',', $request->tags));
-                $data['tags'] = array_filter($tags);
-            } else {
-                $data['tags'] = null;
-            }
+            // Handle tags - support multiple formats (JSON, array, comma-separated)
+            $data['tags'] = $this->parseArrayField($request->tags);
             
-            // Handle dietary flags - convert comma-separated string to array
-            if ($request->filled('dietary_flags')) {
-                $dietaryFlags = array_map('trim', explode(',', $request->dietary_flags));
-                $data['dietary_flags'] = array_filter($dietaryFlags);
-            } else {
-                $data['dietary_flags'] = null;
-            }
+            // Handle dietary flags - support multiple formats (JSON, array, comma-separated)
+            $data['dietary_flags'] = $this->parseArrayField($request->dietary_flags);
             
             // Handle cold drinks addons - support multiple formats
             if ($request->has('cold_drinks_addons')) {
@@ -962,30 +1052,38 @@ class ApiMenuController extends Controller
             
             // If no form-data array found, check for regular addon_ids or addonlist
             if (empty($addonIds)) {
-                $addonIdsString = $request->input('addon_ids') ?: $request->input('addonlist');
-                if ($addonIdsString) {
-                    if (is_array($addonIdsString)) {
-                        // Array format: [11, 12, 13]
-                        $addonIds = array_map('intval', $addonIdsString);
-                    } elseif (is_string($addonIdsString)) {
-                        // Check if it's JSON array format: "[14,13]"
-                        if (strpos($addonIdsString, '[') === 0 && strpos($addonIdsString, ']') === strlen($addonIdsString) - 1) {
-                            $jsonArray = json_decode($addonIdsString, true);
+                $addonIdsInput = $request->input('addon_ids') ?: $request->input('addonlist');
+                if ($addonIdsInput !== null) {
+                    if (is_array($addonIdsInput)) {
+                        // Either [11,12] or [{id:11},{id:12}]
+                        if (!empty($addonIdsInput) && is_array($addonIdsInput[0]) && isset($addonIdsInput[0]['id'])) {
+                            $addonIds = array_map(function($item){ return (int)$item['id']; }, $addonIdsInput);
+                        } else {
+                            $addonIds = array_map('intval', $addonIdsInput);
+                        }
+                    } elseif (is_string($addonIdsInput)) {
+                        // JSON string or comma separated
+                        if (strpos($addonIdsInput, '[') === 0 && strpos($addonIdsInput, ']') === strlen($addonIdsInput) - 1) {
+                            $jsonArray = json_decode($addonIdsInput, true);
                             if (is_array($jsonArray)) {
-                                $addonIds = array_map('intval', $jsonArray);
-                            } else {
-                                // Comma-separated format: "11,12,13"
-                                $addonIds = array_map('intval', array_filter(explode(',', $addonIdsString)));
+                                if (!empty($jsonArray) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
+                                    $addonIds = array_map(function($item){ return (int)$item['id']; }, $jsonArray);
+                                } else {
+                                    $addonIds = array_map('intval', $jsonArray);
+                                }
                             }
                         } else {
-                            // Comma-separated format: "11,12,13"
-                            $addonIds = array_map('intval', array_filter(explode(',', $addonIdsString)));
+                            $addonIds = array_map('intval', array_filter(explode(',', $addonIdsInput)));
                         }
                     } else {
-                        // Single value
-                        $addonIds = [(int)$addonIdsString];
+                        $addonIds = [(int)$addonIdsInput];
                     }
                 }
+            }
+
+            // If cold_drinks_addons was not provided but addonlist/addon_ids were, mirror them for pivot sync
+            if ((empty($data['cold_drinks_addons']) || !is_array($data['cold_drinks_addons'])) && !empty($addonIds)) {
+                $data['cold_drinks_addons'] = $addonIds;
             }
             
             
@@ -1205,16 +1303,14 @@ class ApiMenuController extends Controller
                 $data['is_available'] = false;
             }
             
-            // Handle tags
+            // Handle tags - support multiple formats (JSON, array, comma-separated)
             if ($request->filled('tags')) {
-                $tags = array_map('trim', explode(',', $request->tags));
-                $data['tags'] = array_filter($tags);
+                $data['tags'] = $this->parseArrayField($request->tags);
             }
             
-            // Handle dietary flags
+            // Handle dietary flags - support multiple formats (JSON, array, comma-separated)
             if ($request->filled('dietary_flags')) {
-                $dietaryFlags = array_map('trim', explode(',', $request->dietary_flags));
-                $data['dietary_flags'] = array_filter($dietaryFlags);
+                $data['dietary_flags'] = $this->parseArrayField($request->dietary_flags);
             }
             
             // Handle cold drinks addons
@@ -1314,6 +1410,7 @@ class ApiMenuController extends Controller
                 'allergen' => 'nullable|string|max:255',
                 'dietary_flags' => 'nullable|string',
                 'cold_drinks_addons' => 'nullable',
+                'addonlist' => 'nullable',
                 'images' => 'nullable|array|max:5',
                 'images.*' => 'image|mimes:jpeg,png,jpg,gif|max:2048'
             ]);
@@ -1355,7 +1452,7 @@ class ApiMenuController extends Controller
             if (!$menu) {
                 return response()->json([
                     'success' => false,
-                    'message' => '❌ Menu item not found. Please check the menu ID and try again.'
+                    'message' => 'Menu item not found. Please check the menu ID and try again.'
                 ], 200);
             }
             
@@ -1386,19 +1483,20 @@ class ApiMenuController extends Controller
                 }
             }
             
-            // Handle tags
+            // Handle tags - support multiple formats (JSON, array, comma-separated)
             if ($request->filled('tags')) {
-                $tags = array_map('trim', explode(',', $request->tags));
-                $data['tags'] = array_filter($tags);
+                $data['tags'] = $this->parseArrayField($request->tags);
             }
             
-            // Handle dietary flags
+            // Handle dietary flags - support multiple formats (JSON, array, comma-separated)
             if ($request->filled('dietary_flags')) {
-                $dietaryFlags = array_map('trim', explode(',', $request->dietary_flags));
-                $data['dietary_flags'] = array_filter($dietaryFlags);
+                $data['dietary_flags'] = $this->parseArrayField($request->dietary_flags);
             }
             
-            // Handle cold drinks addons - support multiple formats
+            // Handle cold drinks addons - support multiple formats and addonlist alias
+            $parsedAddonIds = [];
+            
+            // Primary source: cold_drinks_addons
             if ($request->has('cold_drinks_addons')) {
                 $addons = $request->cold_drinks_addons;
                 
@@ -1407,28 +1505,65 @@ class ApiMenuController extends Controller
                     $jsonArray = json_decode($addons, true);
                     if (is_array($jsonArray) && isset($jsonArray[0]) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
                         // Object array format: [{"id":1}, {"id":2}]
-                        $data['cold_drinks_addons'] = array_map(function($item) {
-                            return $item['id'];
+                        $parsedAddonIds = array_map(function($item) {
+                            return (int)$item['id'];
                         }, $jsonArray);
                     } else {
                         // Simple array format: [1,2,3]
-                        $data['cold_drinks_addons'] = array_map('intval', $jsonArray);
+                        $parsedAddonIds = array_map('intval', $jsonArray);
                     }
                 }
                 // Format 2: Comma-separated string "14,20,16"
                 elseif (is_string($addons)) {
-                    $data['cold_drinks_addons'] = array_map('intval', array_filter(explode(',', $addons)));
+                    $parsedAddonIds = array_map('intval', array_filter(explode(',', $addons)));
                 }
                 // Format 3: Object array [{"id":1}, {"id":2}]
                 elseif (is_array($addons) && isset($addons[0]) && is_array($addons[0]) && isset($addons[0]['id'])) {
-                    $data['cold_drinks_addons'] = array_map(function($item) {
-                        return $item['id'];
+                    $parsedAddonIds = array_map(function($item) {
+                        return (int)$item['id'];
                     }, $addons);
                 }
                 // Format 4: Simple array [1, 2, 3]
-                else {
-                    $data['cold_drinks_addons'] = $addons;
+                elseif (is_array($addons)) {
+                    $parsedAddonIds = array_map('intval', $addons);
                 }
+            }
+            
+            // Alias source: addonlist (fallback if cold_drinks_addons not provided)
+            if (empty($parsedAddonIds) && $request->has('addonlist')) {
+                $addonlist = $request->input('addonlist');
+                if (is_array($addonlist)) {
+                    if (!empty($addonlist) && is_array($addonlist[0]) && isset($addonlist[0]['id'])) {
+                        $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $addonlist);
+                    } else {
+                        $parsedAddonIds = array_map('intval', $addonlist);
+                    }
+                } elseif (is_string($addonlist)) {
+                    if (strpos($addonlist, '[') === 0 && strrpos($addonlist, ']') === strlen($addonlist) - 1) {
+                        $jsonArray = json_decode($addonlist, true);
+                        if (is_array($jsonArray)) {
+                            if (!empty($jsonArray) && is_array($jsonArray[0]) && isset($jsonArray[0]['id'])) {
+                                $parsedAddonIds = array_map(function($item){ return (int)$item['id']; }, $jsonArray);
+                            } else {
+                                $parsedAddonIds = array_map('intval', $jsonArray);
+                            }
+                        }
+                    } else {
+                        $parsedAddonIds = array_map('intval', array_filter(explode(',', $addonlist)));
+                    }
+                } else {
+                    $parsedAddonIds = [(int)$addonlist];
+                }
+            }
+            
+            // Set the parsed addon IDs
+            if (!empty($parsedAddonIds)) {
+                $data['cold_drinks_addons'] = $parsedAddonIds;
+                \Log::info('Menu Update - Addons parsed successfully', [
+                    'menu_id' => $menuId,
+                    'addon_ids' => $parsedAddonIds,
+                    'source' => $request->has('addonlist') ? 'addonlist' : 'cold_drinks_addons'
+                ]);
             } else {
                 $data['cold_drinks_addons'] = [];
             }
@@ -1909,6 +2044,65 @@ class ApiMenuController extends Controller
             // Count unique restaurants
             $uniqueRestaurants = $menus->pluck('restaurant.id')->unique()->count();
 
+            // Get all menu categories for customer to filter
+            $allCategories = [];
+            try {
+                $allCategories = MenuCategory::orderBy('name')
+                    ->get()
+                    ->map(function($cat) {
+                        return [
+                            'id' => $cat->id,
+                            'name' => $cat->name,
+                            'image' => $cat->image ? asset('storage/' . $cat->image) : null
+                        ];
+                    });
+            } catch (\Exception $e) {
+                $allCategories = collect([]);
+            }
+
+            // Get all second flavors (global)
+            $flavors = [];
+            try {
+                $flavors = SecondFlavor::orderBy('name')
+                    ->get()
+                    ->map(function($flavor) {
+                        return [
+                            'id' => $flavor->id,
+                            'name' => $flavor->name,
+                            'image' => $flavor->image ? asset('storage/' . $flavor->image) : null
+                        ];
+                    });
+            } catch (\Exception $e) {
+                $flavors = collect([]);
+            }
+
+            // Get all active addons (from all restaurants that have menus in this category)
+            $addons = [];
+            try {
+                $restaurantIds = Menu::where('category_id', $categoryId)
+                    ->where('status', 'active')
+                    ->pluck('restaurant_id')
+                    ->unique()
+                    ->toArray();
+                
+                if (!empty($restaurantIds)) {
+                    $addons = RestaurantAddon::whereIn('restaurant_id', $restaurantIds)
+                        ->where('is_active', true)
+                        ->orderBy('name')
+                        ->get()
+                        ->map(function($addon) {
+                            return [
+                                'id' => $addon->id,
+                                'name' => $addon->name,
+                                'price' => $addon->price,
+                                'image' => $addon->image ? asset('storage/' . $addon->image) : null
+                            ];
+                        });
+                }
+            } catch (\Exception $e) {
+                $addons = collect([]);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Menus retrieved successfully',
@@ -1921,7 +2115,10 @@ class ApiMenuController extends Controller
                     ],
                     'total_menus' => $menus->count(),
                     'total_restaurants' => $uniqueRestaurants,
-                    'menus' => $menus
+                    'menus' => $menus,
+                    'categories' => $allCategories,
+                    'flavors' => $flavors,
+                    'addons' => $addons
                 ]
             ], 200);
 

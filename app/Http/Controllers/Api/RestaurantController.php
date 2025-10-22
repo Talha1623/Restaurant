@@ -331,13 +331,73 @@ class RestaurantController extends Controller
                 $certificates = collect([]);
             }
 
+            // Get all menu categories for the restaurant
+            $categories = [];
+            try {
+                $categories = \App\Models\MenuCategory::where('restaurant_id', $restaurantId)
+                    ->orderBy('name')
+                    ->get()
+                    ->map(function($category) {
+                        return [
+                            'id' => $category->id,
+                            'name' => $category->name,
+                            'image' => $category->image ? asset('storage/' . $category->image) : null,
+                            'created_at' => $category->created_at
+                        ];
+                    });
+            } catch (\Exception $e) {
+                $categories = collect([]);
+            }
+
+            // Get all second flavors (global - not restaurant specific)
+            $flavors = [];
+            try {
+                $flavors = \App\Models\SecondFlavor::orderBy('name')
+                    ->get()
+                    ->map(function($flavor) {
+                        return [
+                            'id' => $flavor->id,
+                            'name' => $flavor->name,
+                            'image' => $flavor->image ? asset('storage/' . $flavor->image) : null,
+                            'created_at' => $flavor->created_at
+                        ];
+                    });
+            } catch (\Exception $e) {
+                $flavors = collect([]);
+            }
+
+            // Get all addons for the restaurant
+            $addons = [];
+            try {
+                $addons = \App\Models\RestaurantAddon::where('restaurant_id', $restaurantId)
+                    ->where('is_active', true)
+                    ->orderBy('name')
+                    ->get()
+                    ->map(function($addon) {
+                        return [
+                            'id' => $addon->id,
+                            'name' => $addon->name,
+                            'price' => $addon->price,
+                            'description' => $addon->description,
+                            'image' => $addon->image ? asset('storage/' . $addon->image) : null,
+                            'is_active' => $addon->is_active ? 1 : 0,
+                            'created_at' => $addon->created_at
+                        ];
+                    });
+            } catch (\Exception $e) {
+                $addons = collect([]);
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Restaurant details retrieved successfully',
                 'data' => [
                     'restaurant' => $this->formatRestaurant($restaurant),
                     'menus' => $menus,
-                    'certificates' => $certificates
+                    'certificates' => $certificates,
+                    'categories' => $categories,
+                    'flavors' => $flavors,
+                    'addons' => $addons
                 ]
             ]);
 

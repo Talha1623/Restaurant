@@ -40,7 +40,7 @@ class CustomerAuthController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid credentials'
-                ], 401);
+                ], 200);
             }
 
             // Check password
@@ -48,7 +48,7 @@ class CustomerAuthController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid credentials'
-                ], 401);
+                ], 200);
             }
 
             // Check if customer is active
@@ -56,7 +56,7 @@ class CustomerAuthController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Account is not active. Please contact support.'
-                ], 401);
+                ], 200);
             }
 
             // Create token

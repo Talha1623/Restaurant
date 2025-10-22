@@ -228,6 +228,7 @@ Route::prefix('menus')->middleware('auth:sanctum')->group(function () {
     Route::post('/update', [App\Http\Controllers\Api\ApiMenuController::class, 'updateWithIdInBody']); // Alternative POST route
     Route::post('/view', [App\Http\Controllers\Api\ApiMenuController::class, 'viewWithIdInBody']);
     Route::delete('/delete', [App\Http\Controllers\Api\ApiMenuController::class, 'destroyWithoutRestaurantId']);
+    Route::post('/delete', [App\Http\Controllers\Api\ApiMenuController::class, 'destroyWithoutRestaurantId']);
     Route::get('/{id}', [App\Http\Controllers\Api\ApiMenuController::class, 'showWithoutRestaurantId']);
     Route::put('/{id}', [App\Http\Controllers\Api\ApiMenuController::class, 'updateWithoutRestaurantId']);
     
