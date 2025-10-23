@@ -2020,9 +2020,16 @@ class ApiMenuController extends Controller
                 ->whereHas('restaurant', function($query) {
                     $query->where('status', 'active');
                 })
+                ->with(['restaurant', 'images']) // ✅ Add restaurant and images relationships
                 ->orderBy('price', 'asc')
                 ->get()
                 ->map(function($menu) {
+                    // Get primary image or first image
+                    $primaryImage = $menu->images->where('is_primary', true)->first();
+                    if (!$primaryImage) {
+                        $primaryImage = $menu->images->first();
+                    }
+                    
                     return [
                         'id' => $menu->id,
                         'name' => $menu->name,
@@ -2030,13 +2037,22 @@ class ApiMenuController extends Controller
                         'price' => $menu->price,
                         'vat_price' => $menu->vat_price,
                         'currency' => $menu->currency ?? 'GBP',
-                        'image_url' => $menu->image ? asset('storage/' . $menu->image) : null,
+                        'image_url' => $primaryImage ? asset('storage/' . $primaryImage->image_url) : null,
                         'is_available' => $menu->is_available ?? true,
                         'spice_level' => $menu->spice_level ?? 0,
                         'preparation_time' => $menu->preparation_time,
                         'calories' => $menu->calories,
                         'tags' => $menu->tags ?? [],
                         'dietary_flags' => $menu->dietary_flags ?? [],
+                        'restaurant' => [ // ✅ Add restaurant data
+                            'id' => $menu->restaurant->id,
+                            'business_name' => $menu->restaurant->business_name,
+                            'legal_name' => $menu->restaurant->legal_name,
+                            'city' => $menu->restaurant->city,
+                            'phone' => $menu->restaurant->phone,
+                            'email' => $menu->restaurant->email,
+                            'image_url' => $menu->restaurant->image ? asset('storage/' . $menu->restaurant->image) : null,
+                        ],
                         'created_at' => $menu->created_at,
                     ];
                 });

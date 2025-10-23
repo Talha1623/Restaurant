@@ -2,244 +2,236 @@
 
 @section('title', $restaurant->name . ' - Analytics')
 @section('content')
-<div class="max-w-7xl mx-auto space-y-4 p-3">
+<div class="max-w-7xl mx-auto space-y-2 p-2">
     <!-- Header Section -->
-    <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-                <h3 class="text-xl font-bold text-gray-800 flex items-center gap-3">
-                    <a href="{{ route('restaurants.show', $restaurant) }}" class="hover:text-green-600 transition-colors">
-                        <i class="fas fa-arrow-left" style="color: #00d03c;"></i>
-                    </a>
-                    {{ $restaurant->name }} - Analytics
-                </h3>
-                <p class="text-gray-600 text-sm mt-1">Performance insights and business metrics</p>
-            </div>
+    <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+        <div class="flex items-center justify-between">
+            <h3 class="text-md font-bold text-gray-800 flex items-center gap-2">
+                <a href="{{ route('restaurants.show', $restaurant) }}" class="hover:text-gray-700 transition-colors">
+                    <i class="fas fa-arrow-left" style="color: #000000;"></i>
+                </a>
+                {{ $restaurant->name }} - Analytics
+            </h3>
             
             <!-- Time Period Selector -->
-            <div class="flex gap-2">
-                <button class="px-3 py-2 bg-green-600 text-white text-sm rounded-lg">7 Days</button>
-                <button class="px-3 py-2 border border-gray-300 text-sm rounded-lg hover:bg-gray-50">30 Days</button>
-                <button class="px-3 py-2 border border-gray-300 text-sm rounded-lg hover:bg-gray-50">3 Months</button>
-                <button class="px-3 py-2 border border-gray-300 text-sm rounded-lg hover:bg-gray-50">1 Year</button>
+            <div class="flex gap-1">
+                <button class="px-2 py-1 bg-green-600 text-white text-xs rounded">7 Days</button>
+                <button class="px-2 py-1 border border-gray-300 text-xs rounded hover:bg-gray-50">30 Days</button>
+                <button class="px-2 py-1 border border-gray-300 text-xs rounded hover:bg-gray-50">3 Months</button>
             </div>
         </div>
     </div>
 
     <!-- Key Performance Indicators -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
         <!-- Total Revenue -->
-        <div class="bg-white rounded-lg shadow p-3 border border-gray-200">
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-gray-600 mb-1">Total Revenue</p>
-                    <p class="text-2xl font-bold text-gray-800">PKR 12,450</p>
-                    <p class="text-xs text-green-600">+15% from last week</p>
+                    <p class="text-xs font-medium text-gray-600">Total Revenue</p>
+                    <p class="text-xl font-bold text-gray-800">£12,450</p>
                 </div>
-                <div class="p-2 bg-green-100 rounded-lg">
-                    <i class="fas fa-pound-sign text-green-600 text-lg"></i>
+                <div class="p-1.5 bg-green-100 rounded">
+                    <i class="fas fa-pound-sign text-green-600 text-sm"></i>
                 </div>
             </div>
         </div>
 
         <!-- Order Volume -->
-        <div class="bg-white rounded-lg shadow p-3 border border-gray-200">
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-gray-600 mb-1">Order Volume</p>
-                    <p class="text-2xl font-bold text-gray-800">156</p>
-                    <p class="text-xs text-green-600">+8% from last week</p>
+                    <p class="text-xs font-medium text-gray-600">Order Volume</p>
+                    <p class="text-xl font-bold text-gray-800">156</p>
                 </div>
-                <div class="p-2 bg-blue-100 rounded-lg">
-                    <i class="fas fa-shopping-bag text-blue-600 text-lg"></i>
+                <div class="p-1.5 bg-blue-100 rounded">
+                    <i class="fas fa-shopping-bag text-blue-600 text-sm"></i>
                 </div>
             </div>
         </div>
 
         <!-- Average Order Value -->
-        <div class="bg-white rounded-lg shadow p-3 border border-gray-200">
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-gray-600 mb-1">Avg Order Value</p>
-                    <p class="text-2xl font-bold text-gray-800">PKR 79.8</p>
-                    <p class="text-xs text-green-600">+5% from last week</p>
+                    <p class="text-xs font-medium text-gray-600">Avg Order</p>
+                    <p class="text-xl font-bold text-gray-800">£79.8</p>
                 </div>
-                <div class="p-2 bg-purple-100 rounded-lg">
-                    <i class="fas fa-calculator text-purple-600 text-lg"></i>
+                <div class="p-1.5 bg-purple-100 rounded">
+                    <i class="fas fa-calculator text-purple-600 text-sm"></i>
                 </div>
             </div>
         </div>
 
         <!-- Customer Growth -->
-        <div class="bg-white rounded-lg shadow p-3 border border-gray-200">
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-gray-600 mb-1">New Customers</p>
-                    <p class="text-2xl font-bold text-gray-800">23</p>
-                    <p class="text-xs text-green-600">+12% from last week</p>
+                    <p class="text-xs font-medium text-gray-600">New Customers</p>
+                    <p class="text-xl font-bold text-gray-800">23</p>
                 </div>
-                <div class="p-2 bg-orange-100 rounded-lg">
-                    <i class="fas fa-user-plus text-orange-600 text-lg"></i>
+                <div class="p-1.5 bg-orange-100 rounded">
+                    <i class="fas fa-user-plus text-orange-600 text-sm"></i>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Revenue & Order Trends -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
         <!-- Revenue Chart -->
-        <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-gray-800">Revenue Trends</h3>
-                <div class="flex gap-2">
-                    <button class="px-2 py-1 bg-green-600 text-white text-xs rounded">Daily</button>
-                    <button class="px-2 py-1 border border-gray-300 text-xs rounded hover:bg-gray-50">Weekly</button>
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-semibold text-gray-800">Revenue Trends</h3>
+                <div class="flex gap-1">
+                    <button class="px-2 py-0.5 bg-green-600 text-white text-xs rounded">Daily</button>
+                    <button class="px-2 py-0.5 border border-gray-300 text-xs rounded hover:bg-gray-50">Weekly</button>
                 </div>
             </div>
-            <div class="h-64">
+            <div class="h-40">
                 <canvas id="revenueChart"></canvas>
             </div>
         </div>
 
         <!-- Order Volume Chart -->
-        <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-gray-800">Order Volume</h3>
-                <div class="flex gap-2">
-                    <button class="px-2 py-1 bg-green-600 text-white text-xs rounded">Daily</button>
-                    <button class="px-2 py-1 border border-gray-300 text-xs rounded hover:bg-gray-50">Weekly</button>
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-semibold text-gray-800">Order Volume</h3>
+                <div class="flex gap-1">
+                    <button class="px-2 py-0.5 bg-green-600 text-white text-xs rounded">Daily</button>
+                    <button class="px-2 py-0.5 border border-gray-300 text-xs rounded hover:bg-gray-50">Weekly</button>
                 </div>
             </div>
-            <div class="h-64">
+            <div class="h-40">
                 <canvas id="orderVolumeChart"></canvas>
             </div>
         </div>
     </div>
 
     <!-- Peak Hours & Customer Analytics -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
         <!-- Peak Hours -->
-        <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-800 mb-4">Peak Hours Analysis</h3>
-            <div class="space-y-3">
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+            <h3 class="text-sm font-semibold text-gray-800 mb-2">Peak Hours</h3>
+            <div class="space-y-2">
                 <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                            <i class="fas fa-sun text-blue-600"></i>
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 bg-blue-100 rounded flex items-center justify-center">
+                            <i class="fas fa-sun text-blue-600 text-xs"></i>
                         </div>
                         <div>
-                            <p class="font-medium text-gray-800">12:00 PM - 2:00 PM</p>
-                            <p class="text-sm text-gray-600">Lunch Rush</p>
+                            <p class="text-xs font-medium text-gray-800">12 PM - 2 PM</p>
+                            <p class="text-xs text-gray-600">Lunch</p>
                         </div>
                     </div>
                     <div class="text-right">
-                        <p class="font-semibold text-gray-800">45 orders</p>
-                        <p class="text-sm text-blue-600">PKR 3,580</p>
+                        <p class="text-xs font-semibold text-gray-800">45 orders</p>
+                        <p class="text-xs text-blue-600">£3,580</p>
                     </div>
                 </div>
                 
                 <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
-                            <i class="fas fa-moon text-orange-600"></i>
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 bg-orange-100 rounded flex items-center justify-center">
+                            <i class="fas fa-moon text-orange-600 text-xs"></i>
                         </div>
                         <div>
-                            <p class="font-medium text-gray-800">7:00 PM - 9:00 PM</p>
-                            <p class="text-sm text-gray-600">Dinner Rush</p>
+                            <p class="text-xs font-medium text-gray-800">7 PM - 9 PM</p>
+                            <p class="text-xs text-gray-600">Dinner</p>
                         </div>
                     </div>
                     <div class="text-right">
-                        <p class="font-semibold text-gray-800">38 orders</p>
-                        <p class="text-sm text-orange-600">PKR 3,020</p>
+                        <p class="text-xs font-semibold text-gray-800">38 orders</p>
+                        <p class="text-xs text-orange-600">£3,020</p>
                     </div>
                 </div>
                 
                 <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                            <i class="fas fa-clock text-gray-600"></i>
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 bg-gray-100 rounded flex items-center justify-center">
+                            <i class="fas fa-clock text-gray-600 text-xs"></i>
                         </div>
                         <div>
-                            <p class="font-medium text-gray-800">3:00 PM - 5:00 PM</p>
-                            <p class="text-sm text-gray-600">Afternoon</p>
+                            <p class="text-xs font-medium text-gray-800">3 PM - 5 PM</p>
+                            <p class="text-xs text-gray-600">Afternoon</p>
                         </div>
                     </div>
                     <div class="text-right">
-                        <p class="font-semibold text-gray-800">12 orders</p>
-                        <p class="text-sm text-gray-600">PKR 950</p>
+                        <p class="text-xs font-semibold text-gray-800">12 orders</p>
+                        <p class="text-xs text-gray-600">£950</p>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Customer Segments -->
-        <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-800 mb-4">Customer Segments</h3>
-            <div class="h-64">
+        <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+            <h3 class="text-sm font-semibold text-gray-800 mb-2">Customer Segments</h3>
+            <div class="h-40">
                 <canvas id="customerChart"></canvas>
             </div>
         </div>
     </div>
 
     <!-- Menu Performance -->
-    <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-gray-800">Top Performing Menu Items</h3>
-            <div class="flex gap-2">
-                <button class="px-2 py-1 bg-green-600 text-white text-xs rounded">Revenue</button>
-                <button class="px-2 py-1 border border-gray-300 text-xs rounded hover:bg-gray-50">Orders</button>
+    <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+        <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-semibold text-gray-800">Top Menu Items</h3>
+            <div class="flex gap-1">
+                <button class="px-2 py-0.5 bg-green-600 text-white text-xs rounded">Revenue</button>
+                <button class="px-2 py-0.5 border border-gray-300 text-xs rounded hover:bg-gray-50">Orders</button>
             </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
             <!-- Top Items by Revenue -->
             <div>
-                <h4 class="font-medium text-gray-700 mb-3">By Revenue</h4>
-                <div class="space-y-3">
+                <h4 class="text-xs font-medium text-gray-700 mb-2">By Revenue</h4>
+                <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-                                <i class="fas fa-hamburger text-orange-600 text-sm"></i>
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 bg-orange-100 rounded flex items-center justify-center">
+                                <i class="fas fa-hamburger text-orange-600 text-xs"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-800">Fish & Chips</p>
-                                <p class="text-sm text-gray-600">PKR 12.99</p>
+                                <p class="text-xs font-medium text-gray-800">Fish & Chips</p>
+                                <p class="text-xs text-gray-600">£12.99</p>
                             </div>
                         </div>
                         <div class="text-right">
-                            <p class="font-semibold text-gray-800">PKR 1,558</p>
-                            <p class="text-sm text-green-600">120 orders</p>
+                            <p class="text-xs font-semibold text-gray-800">£1,558</p>
+                            <p class="text-xs text-green-600">120 orders</p>
                         </div>
                     </div>
                     
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
-                                <i class="fas fa-pepper-hot text-red-600 text-sm"></i>
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 bg-red-100 rounded flex items-center justify-center">
+                                <i class="fas fa-pepper-hot text-red-600 text-xs"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-800">Chicken Tikka Masala</p>
-                                <p class="text-sm text-gray-600">PKR 14.99</p>
+                                <p class="text-xs font-medium text-gray-800">Chicken Tikka</p>
+                                <p class="text-xs text-gray-600">£14.99</p>
                             </div>
                         </div>
                         <div class="text-right">
-                            <p class="font-semibold text-gray-800">PKR 1,199</p>
-                            <p class="text-sm text-green-600">80 orders</p>
+                            <p class="text-xs font-semibold text-gray-800">£1,199</p>
+                            <p class="text-xs text-green-600">80 orders</p>
                         </div>
                     </div>
                     
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                                <i class="fas fa-drumstick-bite text-green-600 text-sm"></i>
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 bg-green-100 rounded flex items-center justify-center">
+                                <i class="fas fa-drumstick-bite text-green-600 text-xs"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-800">Sunday Roast Beef</p>
-                                <p class="text-sm text-gray-600">PKR 18.50</p>
+                                <p class="text-xs font-medium text-gray-800">Roast Beef</p>
+                                <p class="text-xs text-gray-600">£18.50</p>
                             </div>
                         </div>
                         <div class="text-right">
-                            <p class="font-semibold text-gray-800">PKR 1,110</p>
-                            <p class="text-sm text-green-600">60 orders</p>
+                            <p class="text-xs font-semibold text-gray-800">£1,110</p>
+                            <p class="text-xs text-green-600">60 orders</p>
                         </div>
                     </div>
                 </div>
@@ -247,53 +239,53 @@
 
             <!-- Top Items by Orders -->
             <div>
-                <h4 class="font-medium text-gray-700 mb-3">By Order Count</h4>
-                <div class="space-y-3">
+                <h4 class="text-xs font-medium text-gray-700 mb-2">By Order Count</h4>
+                <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-                                <i class="fas fa-hamburger text-orange-600 text-sm"></i>
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 bg-orange-100 rounded flex items-center justify-center">
+                                <i class="fas fa-hamburger text-orange-600 text-xs"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-800">Fish & Chips</p>
-                                <p class="text-sm text-gray-600">PKR 12.99</p>
+                                <p class="text-xs font-medium text-gray-800">Fish & Chips</p>
+                                <p class="text-xs text-gray-600">£12.99</p>
                             </div>
                         </div>
                         <div class="text-right">
-                            <p class="font-semibold text-gray-800">120 orders</p>
-                            <p class="text-sm text-blue-600">PKR 1,558</p>
+                            <p class="text-xs font-semibold text-gray-800">120 orders</p>
+                            <p class="text-xs text-blue-600">£1,558</p>
                         </div>
                     </div>
                     
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
-                                <i class="fas fa-pepper-hot text-red-600 text-sm"></i>
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 bg-red-100 rounded flex items-center justify-center">
+                                <i class="fas fa-pepper-hot text-red-600 text-xs"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-800">Chicken Tikka Masala</p>
-                                <p class="text-sm text-gray-600">PKR 14.99</p>
+                                <p class="text-xs font-medium text-gray-800">Chicken Tikka</p>
+                                <p class="text-xs text-gray-600">£14.99</p>
                             </div>
                         </div>
                         <div class="text-right">
-                            <p class="font-semibold text-gray-800">80 orders</p>
-                            <p class="text-sm text-blue-600">PKR 1,199</p>
+                            <p class="text-xs font-semibold text-gray-800">80 orders</p>
+                            <p class="text-xs text-blue-600">£1,199</p>
                         </div>
                     </div>
                     
                     <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-3">
-                            <div class="w-8 h-8 bg-yellow-100 rounded-lg flex items-center justify-center">
-                                <i class="fas fa-ice-cream text-yellow-600 text-sm"></i>
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 bg-yellow-100 rounded flex items-center justify-center">
+                                <i class="fas fa-ice-cream text-yellow-600 text-xs"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-800">Sticky Toffee Pudding</p>
-                                <p class="text-sm text-gray-600">PKR 6.99</p>
+                                <p class="text-xs font-medium text-gray-800">Toffee Pudding</p>
+                                <p class="text-xs text-gray-600">£6.99</p>
                             </div>
                         </div>
                         <div class="text-right">
-                            <p class="font-semibold text-gray-800">75 orders</p>
-                            <p class="text-sm text-blue-600">PKR 524</p>
+                            <p class="text-xs font-semibold text-gray-800">75 orders</p>
+                            <p class="text-xs text-blue-600">£524</p>
                         </div>
                     </div>
                 </div>
@@ -302,9 +294,9 @@
     </div>
 
     <!-- Day of Week Performance -->
-    <div class="bg-white rounded-xl shadow-lg p-4 border border-gray-200">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4">Day of Week Performance</h3>
-        <div class="h-64">
+    <div class="bg-white rounded-lg shadow p-2 border border-gray-200">
+        <h3 class="text-sm font-semibold text-gray-800 mb-2">Day of Week Performance</h3>
+        <div class="h-40">
             <canvas id="dayOfWeekChart"></canvas>
         </div>
     </div>
@@ -320,7 +312,7 @@ document.addEventListener('DOMContentLoaded', function() {
         data: {
             labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
             datasets: [{
-                label: 'Revenue (PKR)',
+                label: 'Revenue (£)',
                 data: [1200, 1900, 1500, 2500, 2200, 1800, 2300],
                 borderColor: '#00d03c',
                 backgroundColor: 'rgba(0, 208, 60, 0.1)',
@@ -342,7 +334,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     beginAtZero: true,
                     title: {
                         display: true,
-                        text: 'Revenue (PKR)'
+                        text: 'Revenue (£)'
                     }
                 }
             }
@@ -413,7 +405,7 @@ document.addEventListener('DOMContentLoaded', function() {
         data: {
             labels: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
             datasets: [{
-                label: 'Revenue (PKR)',
+                label: 'Revenue (£)',
                 data: [1200, 1900, 1500, 2500, 2200, 1800, 2300],
                 backgroundColor: 'rgba(0, 208, 60, 0.8)',
                 borderColor: '#00d03c',
@@ -437,7 +429,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     position: 'left',
                     title: {
                         display: true,
-                        text: 'Revenue (PKR)'
+                        text: 'Revenue (£)'
                     }
                 },
                 y1: {

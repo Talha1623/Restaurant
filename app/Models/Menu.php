@@ -58,6 +58,12 @@ class Menu extends Model
         }
         
         if (is_string($value)) {
+            // Try to decode JSON first
+            $decoded = json_decode($value, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                return $decoded;
+            }
+            // If not JSON, treat as comma-separated string
             return array_filter(array_map('trim', explode(',', $value)));
         }
         
@@ -74,6 +80,12 @@ class Menu extends Model
         }
         
         if (is_string($value)) {
+            // Try to decode JSON first
+            $decoded = json_decode($value, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                return $decoded;
+            }
+            // If not JSON, treat as comma-separated string
             return array_filter(array_map('trim', explode(',', $value)));
         }
         

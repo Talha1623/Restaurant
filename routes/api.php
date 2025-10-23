@@ -13,6 +13,8 @@ use App\Http\Controllers\Api\SecondFlavorController;
 use App\Http\Controllers\Api\SliderController;
 use App\Http\Controllers\Api\RestaurantAddonController;
 use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\OrderController;
 
 /*
 |--------------------------------------------------------------------------
@@ -424,6 +426,9 @@ Route::prefix('reviews')->group(function () {
     Route::post('/my-reviews', [ReviewController::class, 'getCustomerReviews']);
 });
 
+// ✅ Add missing reviews/create endpoint
+Route::post('/reviews/create', [ReviewController::class, 'store']);
+
 // MAIN WORKING ENDPOINTS - Only these 3
 Route::post('/submit-review', [ReviewController::class, 'store']);
 Route::post('/add-review', [ReviewController::class, 'store']);
@@ -599,3 +604,19 @@ Route::post('/test-review-controller', function() {
 
 // Alternative: Restaurant reviews endpoint
 Route::get('/restaurants/{restaurant_id}/reviews', [ReviewController::class, 'getRestaurantReviews']);
+
+// Cart Management Routes
+Route::prefix('cart')->group(function () {
+    Route::post('/add', [CartController::class, 'addToCart']);
+    Route::get('/{customer_id}', [CartController::class, 'getCart']);
+    Route::put('/update/{cart_item_id}', [CartController::class, 'updateCartItem']);
+    Route::delete('/remove/{cart_item_id}', [CartController::class, 'removeFromCart']);
+    Route::delete('/clear/{customer_id}', [CartController::class, 'clearCart']);
+});
+
+// Order Management Routes
+Route::prefix('orders')->group(function () {
+    Route::post('/create', [OrderController::class, 'createOrder']);
+    Route::get('/restaurant/{restaurant_id}', [OrderController::class, 'getRestaurantOrders']);
+    Route::put('/update-status/{order_id}', [OrderController::class, 'updateOrderStatus']);
+});

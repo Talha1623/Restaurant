@@ -267,7 +267,78 @@ class WebRestaurantController extends Controller
 
     public function orders(Restaurant $restaurant)
     {
-        return view('restaurants.orders', compact('restaurant'));
+        // Get real orders from database
+        $orders = \App\Models\Order::where('restaurant_id', $restaurant->id)
+            ->with(['customer', 'orderItems.menu'])
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function($order) {
+                return [
+                    'id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'customer' => $order->customer->first_name . ' ' . $order->customer->last_name,
+                    'phone' => $order->customer->phone,
+                    'email' => $order->customer->email,
+                    'items' => $order->orderItems->map(function($item) {
+                        $addons = $item->addons->pluck('name')->join(', ');
+                        return $item->menu->name . ($addons ? ' (' . $addons . ')' : '');
+                    })->join(', '),
+                    'quantity' => $order->orderItems->sum('quantity'),
+                    'amount' => '£' . number_format($order->total, 2),
+                    'status' => ucfirst($order->status),
+                    'status_class' => $order->status_badge_class,
+                    'time' => $order->created_at->diffForHumans(),
+                    'payment_status' => ucfirst($order->payment_status),
+                    'special_instructions' => $order->special_instructions,
+                    'delivery_address' => $order->formatted_address,
+                    'estimated_delivery_time' => $order->estimated_delivery_time ? $order->estimated_delivery_time->format('H:i') : null
+                ];
+            });
+
+        // Calculate dynamic statistics
+        $todayOrders = $orders->where('created_at', '>=', today());
+        $todayRevenue = $todayOrders->sum(function($order) { 
+            return floatval(str_replace('£', '', $order['amount'])); 
+        });
+        
+        // Get last 7 days order data for chart
+        $last7Days = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = now()->subDays($i);
+            $dayOrders = \App\Models\Order::where('restaurant_id', $restaurant->id)
+                ->whereDate('created_at', $date)
+                ->count();
+            $dayRevenue = \App\Models\Order::where('restaurant_id', $restaurant->id)
+                ->whereDate('created_at', $date)
+                ->sum('total');
+            
+            $last7Days[] = [
+                'date' => $date->format('D'),
+                'orders' => $dayOrders,
+                'revenue' => round($dayRevenue, 2)
+            ];
+        }
+        
+        // Get popular items
+        $popularItems = \App\Models\OrderItem::whereHas('order', function($query) use ($restaurant) {
+                $query->where('restaurant_id', $restaurant->id);
+            })
+            ->with('menu')
+            ->selectRaw('menu_id, COUNT(*) as order_count, SUM(quantity) as total_quantity')
+            ->groupBy('menu_id')
+            ->orderBy('order_count', 'desc')
+            ->limit(5)
+            ->get()
+            ->map(function($item) {
+                return [
+                    'name' => $item->menu->name,
+                    'price' => '£' . number_format($item->menu->price, 2),
+                    'orders' => $item->order_count,
+                    'quantity' => $item->total_quantity
+                ];
+            });
+
+        return view('restaurants.orders', compact('restaurant', 'orders', 'todayOrders', 'todayRevenue', 'last7Days', 'popularItems'));
     }
 
     public function reviews(Restaurant $restaurant)

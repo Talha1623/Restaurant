@@ -262,12 +262,10 @@ class RestaurantController extends Controller
             // STEP 3: Add menus + certificates (with debug)
             $menus = \App\Models\Menu::where('restaurant_id', $restaurantId)
                 ->where('status', 'active')
-                ->with(['addons' => function($query) {
-                    $query->where('is_active', true);
-                }])
+                ->with(['category'])
                 ->orderBy('created_at', 'desc')
                 ->get()
-                ->map(function($menu) {
+                ->map(function($menu) use ($restaurantId) {
                     $menuData = [
                         'id' => $menu->id,
                         'restaurant_id' => $menu->restaurant_id,
@@ -290,18 +288,32 @@ class RestaurantController extends Controller
                         'created_at' => $menu->created_at
                     ];
                     
-                    // Add addons
-                    $menuData['addons'] = $menu->addons->map(function($addon) use ($menu) {
-                        return [
-                            'menu_id' => $menu->id,
-                            'addid' => $addon->id,
-                            'name' => $addon->name,
-                            'price' => $addon->price,
-                            'currency' => 'GBP',
-                            'is_available' => $addon->is_active ? 1 : 0,
-                            'description' => $addon->description ?? ''
+                    // Add category information
+                    if ($menu->category) {
+                        $menuData['category'] = [
+                            'id' => $menu->category->id,
+                            'name' => $menu->category->name,
+                            'image' => $menu->category->image ? asset('storage/' . $menu->category->image) : null
                         ];
-                    })->values()->toArray();
+                    }
+                    
+                    // Get all restaurant addons (not menu-specific)
+                    $restaurantAddons = \App\Models\RestaurantAddon::where('restaurant_id', $restaurantId)
+                        ->where('is_active', true)
+                        ->get()
+                        ->map(function($addon) {
+                            return [
+                                'id' => $addon->id,
+                                'name' => $addon->name,
+                                'price' => $addon->price,
+                                'currency' => 'GBP',
+                                'description' => $addon->description ?? '',
+                                'image' => $addon->image ? asset('storage/' . $addon->image) : null,
+                                'is_available' => $addon->is_active ? 1 : 0
+                            ];
+                        })->values()->toArray();
+                    
+                    $menuData['addons'] = $restaurantAddons;
                     
                     return $menuData;
                 });
