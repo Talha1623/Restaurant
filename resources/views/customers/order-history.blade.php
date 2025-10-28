@@ -194,8 +194,8 @@
                                 <i class="fas fa-map-marker-alt mr-1"></i>Track
                             </button>
                             @else
-                            <button class="px-3 py-1 text-xs bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
-                                <i class="fas fa-eye mr-1"></i>View
+                            <button class="px-3 py-1 text-xs bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors" onclick="printOrder({{ 1000 + $i }})">
+                                <i class="fas fa-print mr-1"></i>Print
                             </button>
                             @endif
                         </div>
@@ -486,6 +486,13 @@ function reorder(orderId) {
 function trackOrder(orderId) {
     // Track order logic here
     console.log('Tracking order:', orderId);
+}
+
+// Print order function
+function printOrder(orderId) {
+    // Open print page in new window
+    const printUrl = `/orders/${orderId}/print`;
+    window.open(printUrl, '_blank', 'width=800,height=600');
 }
 </script>
 @endsection

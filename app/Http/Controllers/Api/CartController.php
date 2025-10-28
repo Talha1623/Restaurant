@@ -71,15 +71,43 @@ class CartController extends Controller
 
             // Validate addons if provided
             if ($request->addon_ids && !empty($request->addon_ids)) {
+                // Debug: Log addon validation details
+                \Log::info('Addon validation debug:', [
+                    'requested_addon_ids' => $request->addon_ids,
+                    'restaurant_id' => $request->restaurant_id,
+                    'addon_count_requested' => count($request->addon_ids)
+                ]);
+
+                // Check if addons exist and are active
                 $validAddons = RestaurantAddon::whereIn('id', $request->addon_ids)
                     ->where('restaurant_id', $request->restaurant_id)
                     ->where('is_active', true)
-                    ->count();
+                    ->get();
 
-                if ($validAddons !== count($request->addon_ids)) {
+                \Log::info('Valid addons found:', [
+                    'valid_addons_count' => $validAddons->count(),
+                    'valid_addon_ids' => $validAddons->pluck('id')->toArray(),
+                    'valid_addon_names' => $validAddons->pluck('name')->toArray()
+                ]);
+
+                // Check if all requested addons are valid
+                if ($validAddons->count() !== count($request->addon_ids)) {
+                    $invalidAddonIds = array_diff($request->addon_ids, $validAddons->pluck('id')->toArray());
+                    
+                    \Log::error('Invalid addons detected:', [
+                        'invalid_addon_ids' => $invalidAddonIds,
+                        'restaurant_id' => $request->restaurant_id
+                    ]);
+
                     return response()->json([
                         'success' => false,
-                        'message' => 'Some addons are not available for this restaurant'
+                        'message' => 'Some addons are not available for this restaurant',
+                        'debug' => [
+                            'requested_addon_ids' => $request->addon_ids,
+                            'valid_addon_ids' => $validAddons->pluck('id')->toArray(),
+                            'invalid_addon_ids' => $invalidAddonIds,
+                            'restaurant_id' => $request->restaurant_id
+                        ]
                     ], 400);
                 }
             }

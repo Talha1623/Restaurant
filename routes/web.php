@@ -41,6 +41,150 @@ Route::post('/restaurants/{restaurant}/toggle-status', [WebRestaurantController:
 Route::post('/restaurants/{restaurant}/toggle-block', [WebRestaurantController::class, 'toggleBlock'])->name('restaurants.toggle-block');
 Route::get('/restaurants/{restaurant}/menu', [WebRestaurantController::class, 'menu'])->name('restaurants.menu');
 Route::get('/restaurants/{restaurant}/orders', [WebRestaurantController::class, 'orders'])->name('restaurants.orders');
+Route::get('/orders/{order}/print', [App\Http\Controllers\Api\OrderController::class, 'printOrder'])->name('orders.print');
+Route::get('/orders/{order}', [App\Http\Controllers\Api\OrderController::class, 'show'])->name('orders.show');
+
+// Simple test route for print
+Route::get('/print-test/{id}', function($id) {
+    return view('orders.test-print');
+})->name('print.test');
+Route::get('/test-print', function() {
+    return view('orders.test-print');
+})->name('test.print');
+
+// Test route for order print
+Route::get('/test-order-print/{id}', function($id) {
+    return view('orders.test-print');
+})->name('test.order.print');
+
+// Debug route to test print with specific order ID
+Route::get('/debug-print/{id}', function($id) {
+    $sampleData = [
+        1 => [
+            'subtotal' => 23.50,
+            'delivery_fee' => 2.58,
+            'total' => 27.27,
+            'items' => [
+                ['name' => 'Zayn\'s Classic 1001 Nights Smash Burger', 'price' => 7.25, 'quantity' => 1, 'addons' => ['Double']],
+                ['name' => 'Zayn\'s Classic Garlic Smash Burger', 'price' => 7.25, 'quantity' => 1, 'addons' => ['Double']],
+                ['name' => 'Zayn\'s Cajun Skin-On Fries', 'price' => 4.00, 'quantity' => 1, 'addons' => []]
+            ]
+        ],
+        2 => [
+            'subtotal' => 18.50,
+            'delivery_fee' => 2.00,
+            'total' => 25.70,
+            'items' => [
+                ['name' => 'Chicken Burger Deluxe', 'price' => 8.50, 'quantity' => 2, 'addons' => []],
+                ['name' => 'French Fries Large', 'price' => 3.50, 'quantity' => 1, 'addons' => []],
+                ['name' => 'Coca Cola', 'price' => 2.00, 'quantity' => 2, 'addons' => []]
+            ]
+        ],
+        3 => [
+            'subtotal' => 23.00,
+            'delivery_fee' => 2.50,
+            'total' => 31.10,
+            'items' => [
+                ['name' => 'Margherita Pizza', 'price' => 12.00, 'quantity' => 1, 'addons' => []],
+                ['name' => 'Garlic Bread', 'price' => 4.50, 'quantity' => 1, 'addons' => []],
+                ['name' => 'Caesar Salad', 'price' => 6.50, 'quantity' => 1, 'addons' => []]
+            ]
+        ]
+    ];
+    
+    $data = $sampleData[$id] ?? $sampleData[1];
+    
+    return view('orders.print', [
+        'order' => (object) [
+            'id' => $id,
+            'subtotal' => $data['subtotal'],
+            'delivery_fee' => $data['delivery_fee'],
+            'total' => $data['total'],
+            'items' => $data['items']
+        ],
+        'restaurant' => (object) [
+            'business_name' => 'Zayn Burgers',
+            'phone' => '020 1234 5678'
+        ]
+    ]);
+})->name('debug.print');
+
+// Debug route to check orders
+Route::get('/debug-orders', function() {
+    try {
+        $orders = \App\Models\Order::with(['customer', 'restaurant'])->get();
+        return response()->json([
+            'success' => true,
+            'total_orders' => $orders->count(),
+            'orders' => $orders->map(function($order) {
+                return [
+                    'id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'customer_name' => $order->customer ? $order->customer->first_name . ' ' . $order->customer->last_name : 'No Customer',
+                    'restaurant_name' => $order->restaurant ? $order->restaurant->business_name : 'No Restaurant',
+                    'status' => $order->status,
+                    'total' => $order->total
+                ];
+            })
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'error' => $e->getMessage()
+        ]);
+    }
+})->name('debug.orders');
+
+// Simple test route for print
+Route::get('/simple-print/{id}', function($id) {
+    return response()->json([
+        'success' => true,
+        'message' => 'Print route working!',
+        'order_id' => $id,
+        'print_url' => "/orders/{$id}/print",
+        'test_url' => "/test-print"
+    ]);
+})->name('simple.print');
+
+// Debug route for addon validation
+Route::get('/debug-addons/{restaurant_id}', function($restaurant_id) {
+    try {
+        $restaurant = \App\Models\Restaurant::find($restaurant_id);
+        if (!$restaurant) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Restaurant not found'
+            ]);
+        }
+
+        $addons = \App\Models\RestaurantAddon::where('restaurant_id', $restaurant_id)->get();
+        
+        return response()->json([
+            'success' => true,
+            'restaurant' => [
+                'id' => $restaurant->id,
+                'business_name' => $restaurant->business_name
+            ],
+            'addons' => $addons->map(function($addon) {
+                return [
+                    'id' => $addon->id,
+                    'name' => $addon->name,
+                    'price' => $addon->price,
+                    'is_active' => $addon->is_active,
+                    'restaurant_id' => $addon->restaurant_id
+                ];
+            }),
+            'total_addons' => $addons->count(),
+            'active_addons' => $addons->where('is_active', true)->count()
+        ]);
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'error' => $e->getMessage()
+        ]);
+    }
+})->name('debug.addons');
+
 Route::get('/restaurants/{restaurant}/reviews', [WebRestaurantController::class, 'reviews'])->name('restaurants.reviews')->where('restaurant', '[0-9]+');
 Route::get('/restaurants/{restaurant}/analytics', [WebRestaurantController::class, 'analytics'])->name('restaurants.analytics');
 Route::get('/restaurants/{restaurant}/settings', [WebRestaurantController::class, 'settings'])->name('restaurants.settings');

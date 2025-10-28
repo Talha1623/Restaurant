@@ -17,6 +17,9 @@
             <button class="px-2 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition flex items-center gap-1">
                 <i class="fas fa-download"></i> Export
             </button>
+            <button class="px-2 py-1 bg-orange-600 text-white text-xs rounded hover:bg-orange-700 transition flex items-center gap-1" onclick="testPrint()">
+                <i class="fas fa-print"></i> Test Print
+            </button>
         </div>
     </div>
 
@@ -220,7 +223,7 @@
                 <button class="px-2 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700 transition">
                     <i class="fas fa-truck"></i> Assign
                 </button>
-                <button class="px-2 py-1 bg-purple-600 text-white text-xs rounded hover:bg-purple-700 transition">
+                <button class="px-2 py-1 bg-purple-600 text-white text-xs rounded hover:bg-purple-700 transition" onclick="window.open('/test-print', '_blank', 'width=800,height=600')">
                     <i class="fas fa-print"></i> Print
                 </button>
             </div>
@@ -279,16 +282,16 @@
                     </div>
                     <div class="col-span-2">
                         <div class="flex gap-0.5">
-                            <button class="px-1.5 py-0.5 bg-blue-500 text-white text-xs rounded hover:bg-blue-600" title="View">
+                            <a href="{{ route('orders.show', $order['id']) }}" class="px-1.5 py-0.5 bg-blue-500 text-white text-xs rounded hover:bg-blue-600" title="View">
                                 <i class="fas fa-eye"></i>
-                            </button>
+                            </a>
                             <button class="px-1.5 py-0.5 bg-green-500 text-white text-xs rounded hover:bg-green-600" title="Edit">
                                 <i class="fas fa-edit"></i>
                             </button>
                             <button class="px-1.5 py-0.5 bg-purple-500 text-white text-xs rounded hover:bg-purple-600" title="Call">
                                 <i class="fas fa-phone"></i>
                             </button>
-                            <button class="px-1.5 py-0.5 bg-orange-500 text-white text-xs rounded hover:bg-orange-600" title="Print">
+                            <button class="px-1.5 py-0.5 bg-orange-500 text-white text-xs rounded hover:bg-orange-600" title="Print" onclick="printOrderDirect({{ $order['id'] }})">
                                 <i class="fas fa-print"></i>
                             </button>
                         </div>
@@ -346,16 +349,16 @@
                 </div>
                 
                 <div class="grid grid-cols-2 gap-2">
-                    <button class="px-3 py-2 bg-blue-500 text-white text-sm rounded-lg hover:bg-blue-600 transition flex items-center justify-center gap-1">
+                    <a href="{{ route('orders.show', $order['id']) }}" class="px-3 py-2 bg-blue-500 text-white text-sm rounded-lg hover:bg-blue-600 transition flex items-center justify-center gap-1">
                         <i class="fas fa-eye"></i> View
-                    </button>
+                    </a>
                     <button class="px-3 py-2 bg-green-500 text-white text-sm rounded-lg hover:bg-green-600 transition flex items-center justify-center gap-1">
                         <i class="fas fa-edit"></i> Update
                     </button>
                     <button class="px-3 py-2 bg-purple-500 text-white text-sm rounded-lg hover:bg-purple-600 transition flex items-center justify-center gap-1">
                         <i class="fas fa-phone"></i> Call
                     </button>
-                    <button class="px-3 py-2 bg-orange-500 text-white text-sm rounded-lg hover:bg-orange-600 transition flex items-center justify-center gap-1">
+                    <button class="px-3 py-2 bg-orange-500 text-white text-sm rounded-lg hover:bg-orange-600 transition flex items-center justify-center gap-1" onclick="printOrderDirect({{ $order['id'] }})">
                         <i class="fas fa-print"></i> Print
                     </button>
                 </div>
@@ -387,6 +390,78 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+// Global print functions - accessible from onclick events
+function printOrderDirect(orderId) {
+    console.log('Direct print function called with order ID:', orderId);
+    
+    // Simple print function - open print page in new window
+    const printUrl = `/orders/${orderId}/print`;
+    const printWindow = window.open(printUrl, '_blank', 'width=400,height=600');
+    
+    if (printWindow) {
+        console.log('Print window opened successfully!');
+    } else {
+        console.error('Failed to open print window');
+        alert('Failed to open print window. Please check popup blocker.');
+    }
+}
+
+function printOrder(orderId) {
+    console.log('Print function called with order ID:', orderId);
+    
+    // Show immediate feedback
+    alert('Print button clicked for Order ID: ' + orderId);
+    
+    // Use the proper print route
+    const printUrl = `/orders/${orderId}/print`;
+    console.log('Opening print URL:', printUrl);
+    
+    // Try to open print page
+    try {
+        const newWindow = window.open(printUrl, '_blank', 'width=800,height=600');
+        
+        if (newWindow) {
+            console.log('Print page opened successfully!');
+            alert('Print page opened! Check the new window.');
+        } else {
+            alert('Failed to open print page. Please check if popup blocker is enabled.');
+        }
+    } catch (error) {
+        console.error('Error opening print window:', error);
+        alert('Error opening print window: ' + error.message);
+    }
+}
+
+function printSelectedOrders() {
+    const selectedCheckboxes = document.querySelectorAll('input[type="checkbox"]:checked:not(#selectAll)');
+    if (selectedCheckboxes.length === 0) {
+        alert('Please select orders to print');
+        return;
+    }
+    
+    const orderIds = Array.from(selectedCheckboxes).map(checkbox => {
+        // Get order ID from the checkbox's parent row
+        const row = checkbox.closest('.lg\\:block, .lg\\:hidden');
+        const orderIdElement = row.querySelector('span.font-semibold');
+        if (orderIdElement) {
+            return orderIdElement.textContent.replace('#', '').trim();
+        }
+        return null;
+    }).filter(id => id !== null);
+    
+    if (orderIds.length === 0) {
+        alert('No valid order IDs found');
+        return;
+    }
+    
+    // Print each selected order
+    orderIds.forEach((orderId, index) => {
+        setTimeout(() => {
+            printOrderDirect(orderId);
+        }, index * 1000); // 1 second delay between each print
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // Orders Chart
     const ctx = document.getElementById('ordersChart').getContext('2d');
@@ -484,6 +559,28 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }, 5000);
+
+    // Test print function
+    function testPrint() {
+        alert('Test print function called!');
+        
+        // Test with a simple URL first
+        const testUrl = '/test-print';
+        alert('Testing with URL: ' + testUrl);
+        
+        try {
+            const newWindow = window.open(testUrl, '_blank', 'width=800,height=600');
+            if (newWindow) {
+                alert('Test page opened successfully!');
+            } else {
+                alert('Failed to open test page. Check popup blocker.');
+            }
+        } catch (error) {
+            alert('Error: ' + error.message);
+        }
+    }
+
+
 });
 </script>
 @endsection

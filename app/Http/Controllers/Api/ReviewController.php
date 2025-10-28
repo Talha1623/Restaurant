@@ -247,12 +247,23 @@ class ReviewController extends Controller
     public function update(Request $request, $id)
     {
         try {
+            // Debug: Log update request
+            \Log::info('Review Update Request', [
+                'review_id' => $id,
+                'request_data' => $request->all(),
+                'method' => $request->method()
+            ]);
+
             $review = Review::find($id);
 
             if (!$review) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Review not found'
+                    'message' => 'Review not found',
+                    'debug' => [
+                        'review_id' => $id,
+                        'available_reviews' => Review::count()
+                    ]
                 ], 200);
             }
 
@@ -266,13 +277,26 @@ class ReviewController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Validation failed',
-                    'errors' => $validator->errors()
+                    'errors' => $validator->errors(),
+                    'debug' => $request->all()
                 ], 422);
             }
+
+            // Store old values for comparison
+            $oldRating = $review->rating;
+            $oldDescription = $review->description;
 
             // Update review
             $review->update($request->only(['rating', 'description']));
             $review->load('customer', 'restaurant');
+
+            \Log::info('Review Updated Successfully', [
+                'review_id' => $review->id,
+                'old_rating' => $oldRating,
+                'new_rating' => $review->rating,
+                'old_description' => $oldDescription,
+                'new_description' => $review->description
+            ]);
 
             return response()->json([
                 'success' => true,
@@ -286,16 +310,31 @@ class ReviewController extends Controller
                         'restaurant_name' => $review->restaurant->business_name,
                         'rating' => $review->rating,
                         'description' => $review->description,
-                        'updated_at' => $review->updated_at->format('Y-m-d H:i:s')
+                        'created_at' => $review->created_at->format('Y-m-d H:i:s'),
+                        'updated_at' => $review->updated_at->format('Y-m-d H:i:s'),
+                        'updated_at_human' => $review->updated_at->diffForHumans()
+                    ],
+                    'changes' => [
+                        'rating_changed' => $oldRating != $review->rating,
+                        'description_changed' => $oldDescription != $review->description,
+                        'old_rating' => $oldRating,
+                        'new_rating' => $review->rating
                     ]
                 ]
             ]);
 
         } catch (\Exception $e) {
+            \Log::error('Review Update Failed', [
+                'review_id' => $id,
+                'error' => $e->getMessage(),
+                'request_data' => $request->all()
+            ]);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to update review',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
+                'debug' => $request->all()
             ], 500);
         }
     }
@@ -327,6 +366,77 @@ class ReviewController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to delete review',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Check if customer already reviewed a restaurant
+     * POST /api/reviews/check-existing
+     */
+    public function checkExistingReview(Request $request)
+    {
+        try {
+            // Validation
+            $validator = Validator::make($request->all(), [
+                'customer_id' => 'required|integer',
+                'restaurant_id' => 'required|integer'
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+
+            // Check if review exists
+            $existingReview = Review::where('customer_id', $request->customer_id)
+                ->where('restaurant_id', $request->restaurant_id)
+                ->with('customer', 'restaurant')
+                ->first();
+
+            if ($existingReview) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Review already exists',
+                    'data' => [
+                        'review_exists' => true,
+                        'review' => [
+                            'id' => $existingReview->id,
+                            'customer_id' => $existingReview->customer_id,
+                            'customer_name' => $existingReview->customer->first_name . ' ' . $existingReview->customer->last_name,
+                            'restaurant_id' => $existingReview->restaurant_id,
+                            'restaurant_name' => $existingReview->restaurant->business_name,
+                            'rating' => $existingReview->rating,
+                            'description' => $existingReview->description,
+                            'created_at' => $existingReview->created_at->format('Y-m-d H:i:s'),
+                            'updated_at' => $existingReview->updated_at->format('Y-m-d H:i:s'),
+                            'created_at_human' => $existingReview->created_at->diffForHumans(),
+                            'updated_at_human' => $existingReview->updated_at->diffForHumans()
+                        ],
+                        'can_update' => true,
+                        'update_url' => "/api/reviews/{$existingReview->id}"
+                    ]
+                ]);
+            } else {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'No existing review found',
+                    'data' => [
+                        'review_exists' => false,
+                        'can_create' => true,
+                        'create_url' => '/api/reviews/create'
+                    ]
+                ]);
+            }
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to check existing review',
                 'error' => $e->getMessage()
             ], 500);
         }

@@ -16,6 +16,26 @@ use Illuminate\Support\Facades\DB;
 class OrderController extends Controller
 {
     /**
+     * Show order details page (web)
+     */
+    public function show($orderId)
+    {
+        try {
+            $order = Order::with(['customer', 'restaurant', 'orderItems.menu'])->find($orderId);
+
+            if (!$order) {
+                return redirect()->back()->with('error', 'Order not found');
+            }
+
+            return view('orders.show', [
+                'order' => $order
+            ]);
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Failed to load order details');
+        }
+    }
+    /**
      * Create order from cart
      */
     public function createOrder(Request $request)
@@ -282,6 +302,114 @@ class OrderController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Failed to update order status',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Print order receipt (Thermal Printer - 80mm)
+     */
+    public function printOrder($orderId)
+    {
+        try {
+            // Try to find real order first
+            $order = Order::with(['customer', 'restaurant', 'orderItems.menu'])
+                ->find($orderId);
+
+            if (!$order) {
+                // Debug: Check if any orders exist
+                $totalOrders = Order::count();
+                \Log::info("Total orders in database: {$totalOrders}");
+                \Log::info("Looking for order ID: {$orderId}");
+                
+                // Return error if no order found
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Order not found',
+                    'debug' => [
+                        'order_id' => $orderId,
+                        'total_orders' => $totalOrders
+                    ]
+                ], 404);
+            }
+
+            // Ensure orderItems is a collection
+            if (!$order->orderItems) {
+                $order->orderItems = collect([]);
+            }
+
+            // Calculate GST (assuming 20% VAT)
+            $gstRate = 0.20; // 20% VAT
+            $gstAmount = $order->subtotal * $gstRate;
+            $serviceCharge = $order->delivery_fee ?? 2.58;
+            $deliveryCharge = 1.19;
+            
+            // Debug: Log real order data
+            \Log::info("Real order found for print:", [
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'customer_name' => $order->customer ? $order->customer->first_name . ' ' . $order->customer->last_name : 'No Customer',
+                'restaurant_name' => $order->restaurant ? $order->restaurant->business_name : 'No Restaurant',
+                'order_items_count' => $order->orderItems->count(),
+                'subtotal' => $order->subtotal,
+                'total' => $order->total,
+                'order_items' => $order->orderItems->map(function($item) {
+                    return [
+                        'menu_name' => $item->menu ? $item->menu->name : 'Unknown Item',
+                        'quantity' => $item->quantity,
+                        'price' => $item->total_price,
+                        'addons' => $item->formatted_addons ?? []
+                    ];
+                })
+            ]);
+
+            // Format order data for print
+            $orderData = [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'subtotal' => $order->subtotal,
+                'gst_amount' => $gstAmount,
+                'service_charge' => $serviceCharge,
+                'delivery_charge' => $deliveryCharge,
+                'total' => $order->total,
+                'payment_method' => $order->payment_method ?? 'Card',
+                'customer_id' => $order->customer ? $order->customer->id : null,
+                'customer_name' => $order->customer ? $order->customer->first_name . ' ' . $order->customer->last_name : 'Unknown Customer',
+                'customer_phone' => $order->customer ? $order->customer->phone : 'No Phone',
+                'verification_code' => str_pad(rand(100000, 999999), 9, '0', STR_PAD_LEFT),
+                'customer_status' => 'EXISTING CUSTOMER',
+                'delivery_notes' => $order->special_instructions,
+                'created_at' => $order->created_at,
+                'accepted_at' => $order->created_at,
+                'orderItems' => $order->orderItems->map(function($item) {
+                    return (object) [
+                        'id' => $item->id,
+                        'quantity' => $item->quantity,
+                        'total_price' => $item->total_price,
+                        'menu' => (object) [
+                            'name' => $item->menu ? $item->menu->name : 'Unknown Item'
+                        ],
+                        'formatted_addons' => is_array($item->formatted_addons) ? $item->formatted_addons : []
+                    ];
+                })
+            ];
+
+            return view('orders.print', [
+                'order' => (object) $orderData,
+                'restaurant' => $order->restaurant
+            ]);
+
+        } catch (\Exception $e) {
+            \Log::error('Print order failed:', [
+                'order_id' => $orderId,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to generate print receipt',
                 'error' => $e->getMessage()
             ], 500);
         }

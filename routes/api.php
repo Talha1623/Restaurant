@@ -205,6 +205,7 @@ Route::prefix('riders')->group(function () {
 Route::prefix('customers')->group(function () {
     // Public customer registration (no authentication required)
     Route::post('/register', [CustomerController::class, 'register']);
+    Route::put('/update-by-id', [CustomerController::class, 'updateById']);
     
     // Public second-flavors for customers (no authentication required)
     Route::get('/second-flavors', [SecondFlavorController::class, 'index']);
@@ -424,6 +425,7 @@ Route::prefix('reviews')->group(function () {
     Route::put('/{id}', [ReviewController::class, 'update']);
     Route::delete('/{id}', [ReviewController::class, 'destroy']);
     Route::post('/my-reviews', [ReviewController::class, 'getCustomerReviews']);
+    Route::post('/check-existing', [ReviewController::class, 'checkExistingReview']);
 });
 
 // ✅ Add missing reviews/create endpoint
@@ -619,4 +621,5 @@ Route::prefix('orders')->group(function () {
     Route::post('/create', [OrderController::class, 'createOrder']);
     Route::get('/restaurant/{restaurant_id}', [OrderController::class, 'getRestaurantOrders']);
     Route::put('/update-status/{order_id}', [OrderController::class, 'updateOrderStatus']);
+    Route::get('/print/{order_id}', [OrderController::class, 'printOrder']);
 });

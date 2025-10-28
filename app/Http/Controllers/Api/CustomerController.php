@@ -17,20 +17,23 @@ class CustomerController extends Controller
     public function register(Request $request)
     {
         try {
-            // Validation rules
+            // Validation rules - Updated to support both old and new field names
             $validator = Validator::make($request->all(), [
                 'first_name' => 'required|string|max:255',
                 'last_name' => 'required|string|max:255',
                 'email' => 'required|email|unique:customers,email',
                 'phone' => 'nullable|string|max:20',
                 'dob' => 'nullable|date',
+                'date_of_birth' => 'nullable|date', // Alternative field name
                 'gender' => 'nullable|in:male,female,other,prefer_not_to_say',
                 'address_line1' => 'nullable|string',
+                'address' => 'nullable|string', // Alternative field name
                 'city' => 'required|string',
                 'postcode' => 'nullable|string|max:10',
                 'country' => 'nullable|string',
                 'username' => 'nullable|string|unique:customers,username',
                 'password' => 'required|string|min:6',
+                'password_confirmation' => 'required_with:password|same:password',
                 'status' => 'required|in:active,inactive,blocked',
                 'registration_date' => 'nullable|date'
             ]);
@@ -41,15 +44,26 @@ class CustomerController extends Controller
                 
                 return response()->json([
                     'success' => false,
-                    'message' => $firstError
+                    'message' => $firstError,
+                    'errors' => $errors
                 ], 200);
             }
 
-            // Create customer data
-            $customerData = $request->only([
-                'first_name', 'last_name', 'email', 'phone', 'dob', 'gender',
-                'address_line1', 'city', 'postcode', 'country', 'username', 'status'
-            ]);
+            // Map field names and create customer data
+            $customerData = [
+                'first_name' => $request->first_name,
+                'last_name' => $request->last_name,
+                'email' => $request->email,
+                'phone' => $request->phone,
+                'dob' => $request->dob ?? $request->date_of_birth, // Support both field names
+                'gender' => $request->gender,
+                'address_line1' => $request->address_line1 ?? $request->address, // Support both field names
+                'city' => $request->city,
+                'postcode' => $request->postcode,
+                'country' => $request->country,
+                'username' => $request->username,
+                'status' => $request->status
+            ];
 
             // Hash password
             $customerData['password'] = Hash::make($request->password);
@@ -71,14 +85,14 @@ class CustomerController extends Controller
                 'data' => [
                     'customer' => $this->formatCustomer($customer)
                 ]
-            ], 201);
+            ], 200);
 
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Registration failed',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
         }
     }
 
@@ -131,7 +145,7 @@ class CustomerController extends Controller
                 'success' => false,
                 'message' => 'Failed to retrieve customers',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
         }
     }
 
@@ -147,7 +161,7 @@ class CustomerController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Customer not found'
-                ], 404);
+                ], 200);
             }
 
             return response()->json([
@@ -163,39 +177,34 @@ class CustomerController extends Controller
                 'success' => false,
                 'message' => 'Failed to retrieve customer',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
         }
     }
 
     /**
-     * Update customer
+     * Update customer by ID in request body
      */
-    public function update(Request $request, $id)
+    public function updateById(Request $request)
     {
         try {
-            $customer = Customer::find($id);
-
-            if (!$customer) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Customer not found'
-                ], 404);
-            }
-
-            // Validation rules
+            // Validation rules - Updated to support both old and new field names
             $validator = Validator::make($request->all(), [
+                'customer_id' => 'required|integer|exists:customers,id',
                 'first_name' => 'sometimes|required|string|max:255',
                 'last_name' => 'sometimes|required|string|max:255',
-                'email' => 'sometimes|required|email|unique:customers,email,' . $id,
+                'email' => 'sometimes|required|email|unique:customers,email',
                 'phone' => 'nullable|string|max:20',
                 'dob' => 'nullable|date',
+                'date_of_birth' => 'nullable|date', // Alternative field name
                 'gender' => 'nullable|in:male,female,other,prefer_not_to_say',
                 'address_line1' => 'nullable|string',
+                'address' => 'nullable|string', // Alternative field name
                 'city' => 'sometimes|required|string',
                 'postcode' => 'nullable|string|max:10',
                 'country' => 'nullable|string',
-                'username' => 'nullable|string|unique:customers,username,' . $id,
+                'username' => 'nullable|string|unique:customers,username',
                 'password' => 'sometimes|required|string|min:6',
+                'password_confirmation' => 'required_with:password|same:password',
                 'status' => 'sometimes|required|in:active,inactive,blocked',
                 'registration_date' => 'nullable|date'
             ]);
@@ -206,15 +215,38 @@ class CustomerController extends Controller
                 
                 return response()->json([
                     'success' => false,
-                    'message' => $firstError
+                    'message' => $firstError,
+                    'errors' => $errors
                 ], 200);
             }
 
-            // Update customer data
-            $updateData = $request->only([
-                'first_name', 'last_name', 'email', 'phone', 'dob', 'gender',
-                'address_line1', 'city', 'postcode', 'country', 'username', 'status', 'registration_date'
-            ]);
+            $customer = Customer::find($request->customer_id);
+
+            if (!$customer) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Customer not found'
+                ], 200);
+            }
+
+            // Map field names and create update data
+            $updateData = [];
+            
+            if ($request->has('first_name')) $updateData['first_name'] = $request->first_name;
+            if ($request->has('last_name')) $updateData['last_name'] = $request->last_name;
+            if ($request->has('email')) $updateData['email'] = $request->email;
+            if ($request->has('phone')) $updateData['phone'] = $request->phone;
+            if ($request->has('dob')) $updateData['dob'] = $request->dob;
+            if ($request->has('date_of_birth')) $updateData['dob'] = $request->date_of_birth;
+            if ($request->has('gender')) $updateData['gender'] = $request->gender;
+            if ($request->has('address_line1')) $updateData['address_line1'] = $request->address_line1;
+            if ($request->has('address')) $updateData['address_line1'] = $request->address;
+            if ($request->has('city')) $updateData['city'] = $request->city;
+            if ($request->has('postcode')) $updateData['postcode'] = $request->postcode;
+            if ($request->has('country')) $updateData['country'] = $request->country;
+            if ($request->has('username')) $updateData['username'] = $request->username;
+            if ($request->has('status')) $updateData['status'] = $request->status;
+            if ($request->has('registration_date')) $updateData['registration_date'] = $request->registration_date;
 
             // Hash password if provided
             if ($request->has('password')) {
@@ -236,7 +268,97 @@ class CustomerController extends Controller
                 'success' => false,
                 'message' => 'Failed to update customer',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
+        }
+    }
+
+    /**
+     * Update customer
+     */
+    public function update(Request $request, $id)
+    {
+        try {
+            $customer = Customer::find($id);
+
+            if (!$customer) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Customer not found'
+                ], 200);
+            }
+
+            // Validation rules - Updated to support both old and new field names
+            $validator = Validator::make($request->all(), [
+                'first_name' => 'sometimes|required|string|max:255',
+                'last_name' => 'sometimes|required|string|max:255',
+                'email' => 'sometimes|required|email|unique:customers,email,' . $id,
+                'phone' => 'nullable|string|max:20',
+                'dob' => 'nullable|date',
+                'date_of_birth' => 'nullable|date', // Alternative field name
+                'gender' => 'nullable|in:male,female,other,prefer_not_to_say',
+                'address_line1' => 'nullable|string',
+                'address' => 'nullable|string', // Alternative field name
+                'city' => 'sometimes|required|string',
+                'postcode' => 'nullable|string|max:10',
+                'country' => 'nullable|string',
+                'username' => 'nullable|string|unique:customers,username,' . $id,
+                'password' => 'sometimes|required|string|min:6',
+                'password_confirmation' => 'required_with:password|same:password',
+                'status' => 'sometimes|required|in:active,inactive,blocked',
+                'registration_date' => 'nullable|date'
+            ]);
+
+            if ($validator->fails()) {
+                $errors = $validator->errors();
+                $firstError = $errors->first();
+                
+                return response()->json([
+                    'success' => false,
+                    'message' => $firstError,
+                    'errors' => $errors
+                ], 200);
+            }
+
+            // Map field names and create update data
+            $updateData = [];
+            
+            if ($request->has('first_name')) $updateData['first_name'] = $request->first_name;
+            if ($request->has('last_name')) $updateData['last_name'] = $request->last_name;
+            if ($request->has('email')) $updateData['email'] = $request->email;
+            if ($request->has('phone')) $updateData['phone'] = $request->phone;
+            if ($request->has('dob')) $updateData['dob'] = $request->dob;
+            if ($request->has('date_of_birth')) $updateData['dob'] = $request->date_of_birth;
+            if ($request->has('gender')) $updateData['gender'] = $request->gender;
+            if ($request->has('address_line1')) $updateData['address_line1'] = $request->address_line1;
+            if ($request->has('address')) $updateData['address_line1'] = $request->address;
+            if ($request->has('city')) $updateData['city'] = $request->city;
+            if ($request->has('postcode')) $updateData['postcode'] = $request->postcode;
+            if ($request->has('country')) $updateData['country'] = $request->country;
+            if ($request->has('username')) $updateData['username'] = $request->username;
+            if ($request->has('status')) $updateData['status'] = $request->status;
+            if ($request->has('registration_date')) $updateData['registration_date'] = $request->registration_date;
+
+            // Hash password if provided
+            if ($request->has('password')) {
+                $updateData['password'] = Hash::make($request->password);
+            }
+
+            $customer->update($updateData);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Customer updated successfully',
+                'data' => [
+                    'customer' => $this->formatCustomer($customer)
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to update customer',
+                'error' => $e->getMessage()
+            ], 200);
         }
     }
 
@@ -252,7 +374,7 @@ class CustomerController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Customer not found'
-                ], 404);
+                ], 200);
             }
 
             $customer->delete();
@@ -267,7 +389,7 @@ class CustomerController extends Controller
                 'success' => false,
                 'message' => 'Failed to delete customer',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
         }
     }
 
@@ -283,7 +405,7 @@ class CustomerController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Customer not found'
-                ], 404);
+                ], 200);
             }
 
             // Toggle between active and inactive
@@ -303,7 +425,7 @@ class CustomerController extends Controller
                 'success' => false,
                 'message' => 'Failed to update customer status',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
         }
     }
 
@@ -319,7 +441,7 @@ class CustomerController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Customer not found'
-                ], 404);
+                ], 200);
             }
 
             // Toggle between blocked and active
@@ -339,7 +461,7 @@ class CustomerController extends Controller
                 'success' => false,
                 'message' => 'Failed to update customer block status',
                 'error' => $e->getMessage()
-            ], 500);
+            ], 200);
         }
     }
 

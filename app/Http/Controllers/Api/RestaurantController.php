@@ -154,9 +154,26 @@ class RestaurantController extends Controller
                 // Get menus for this restaurant
                 $menus = \App\Models\Menu::where('restaurant_id', $restaurant->id)
                     ->where('status', 'active')
+                    ->with(['images' => function($query) {
+                        $query->where('is_primary', true)->orderBy('sort_order');
+                    }])
                     ->orderBy('created_at', 'desc')
                     ->get()
                     ->map(function($menu) {
+                        // Get the primary image URL from MenuImage relationship first
+                        $imageUrl = null;
+                        if ($menu->images && $menu->images->count() > 0) {
+                            $primaryImage = $menu->images->first();
+                            if ($primaryImage && $primaryImage->image_url) {
+                                $imageUrl = asset('storage/' . ltrim($primaryImage->image_url, '/'));
+                            }
+                        }
+                        
+                        // Fallback to the old image column if no MenuImage exists
+                        if (!$imageUrl && $menu->image) {
+                            $imageUrl = asset('storage/' . ltrim($menu->image, '/'));
+                        }
+                        
                         return [
                             'id' => $menu->id,
                             'name' => $menu->name,
@@ -166,7 +183,7 @@ class RestaurantController extends Controller
                             'currency' => $menu->currency,
                             'status' => $menu->status,
                             'is_available' => $menu->is_available,
-                            'image_url' => $menu->image ? asset('storage/' . $menu->image) : null,
+                            'image_url' => $imageUrl,
                             'created_at' => $menu->created_at
                         ];
                     });
