@@ -249,10 +249,40 @@ Route::get('/test', function () {
 
 // Super simple menus endpoint - backup
 Route::get('/all-menus', function () {
+    $menus = \App\Models\Menu::with('images')->select('id', 'name', 'price', 'restaurant_id', 'image')->get();
+    
+    $menus = $menus->map(function ($menu) {
+        $imageUrl = null;
+        
+        // First, try to get primary image from MenuImage relationship
+        if ($menu->images && $menu->images->count() > 0) {
+            $primaryImage = $menu->images->where('is_primary', true)->first();
+            if (!$primaryImage) {
+                $primaryImage = $menu->images->first();
+            }
+            if ($primaryImage && $primaryImage->image_url) {
+                $imageUrl = asset('storage/' . ltrim($primaryImage->image_url, '/'));
+            }
+        }
+        
+        // Fallback to the direct image column if no MenuImage exists
+        if (!$imageUrl && $menu->image) {
+            $imageUrl = asset('storage/' . ltrim($menu->image, '/'));
+        }
+        
+        return [
+            'id' => $menu->id,
+            'name' => $menu->name,
+            'price' => $menu->price,
+            'restaurant_id' => $menu->restaurant_id,
+            'image' => $imageUrl
+        ];
+    });
+    
     return response()->json([
         'success' => true,
         'message' => 'Simple menus endpoint working',
-        'menus' => \App\Models\Menu::select('id', 'name', 'price', 'restaurant_id')->get()
+        'menus' => $menus
     ]);
 });
 

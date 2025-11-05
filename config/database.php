@@ -59,7 +59,17 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // Connection pooling and timeout settings
+                PDO::ATTR_PERSISTENT => false, // Don't use persistent connections (causes connection leaks)
+                PDO::ATTR_TIMEOUT => 10, // Connection timeout in seconds
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             ]) : [],
+            // Additional connection settings
+            'dump' => [
+                'dump_binary_path' => env('DB_DUMP_PATH', ''),
+                'use_single_transaction' => true,
+                'timeout' => 60,
+            ],
         ],
 
         'mariadb' => [
